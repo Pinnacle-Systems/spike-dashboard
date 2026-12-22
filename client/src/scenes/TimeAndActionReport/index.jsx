@@ -1,17 +1,13 @@
 import React, { useState, useMemo, useEffect } from "react";
 import {
   CalendarClock,
-  Package,
-  Clock,
   AlertCircle,
   Table2,
   LayoutGrid,
   RefreshCw,
-  CheckCircle2,
 } from "lucide-react";
 import Swal from "sweetalert2";
 import DashboardHeader from "../../components/DashboardHeader";
-import KPICard from "../../components/erp/KPICard";
 import ReportTable from "../../components/erp/ReportTable";
 import {
   useGetTimeAndActionFiltersQuery,
@@ -155,14 +151,14 @@ const TimeAndActionReport = () => {
       .map(([name]) => name);
 
     const staticCols = [
-      { key: "ORDERNO", label: "Order No", bold: true, width: "170px" },
-      { key: "BUYERCODE", label: "Buyer", bold: true, width: "95px" },
-      { key: "STYLENO", label: "Style No", width: "300px" },
-      { key: "COLOR", label: "Color", width: "400px" },
+      { key: "ORDERNO", label: "Order No", bold: true, width: "185px" },
+      { key: "BUYERCODE", label: "Buyer", bold: true, width: "80px" },
+      { key: "STYLENO", label: "Style No", width: "145px" },
+      { key: "COLOR", label: "Color", width: "140px" },
       {
         key: "SHIPDATE",
         label: "Ship Date",
-        width: "105px",
+        width: "95px",
         render: (v) => (v ? String(v).slice(0, 10) : "-"),
       },
       { key: "AVADAYS", label: "Avail Days", align: "right", width: "95px" },
@@ -170,10 +166,10 @@ const TimeAndActionReport = () => {
         key: "ORDERQTY",
         label: "Order Qty",
         align: "right",
-        width: "100px",
+        width: "90px",
         render: (v) => Number(v || 0).toLocaleString(),
       },
-      { key: "TYPENAME", label: "Milestone Type", bold: true, width: "145px" },
+      { key: "TYPENAME", label: "Milestone Type", bold: true, width: "135px" },
     ];
 
     const dynamicCols = sortedProcesses.map((proc) => ({
@@ -343,37 +339,6 @@ const TimeAndActionReport = () => {
         </select>
       </DashboardHeader>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-        <KPICard
-          title="Total Orders"
-          value={kpis.orderCount.toLocaleString()}
-          subValue={`Company: ${compCode || "-"}`}
-          icon={Package}
-          accentColor="#4F46E5"
-        />
-        <KPICard
-          title="Total Order Qty"
-          value={kpis.totalOrderQty.toLocaleString()}
-          subValue={`Shipped: ${kpis.totalShipQty.toLocaleString()}`}
-          icon={CalendarClock}
-          accentColor="#10B981"
-        />
-        <KPICard
-          title="Avg Available Days"
-          value={`${kpis.avgAvaDays} d`}
-          subValue="Until Ship Date"
-          icon={Clock}
-          accentColor="#F59E0B"
-        />
-        <KPICard
-          title="On-Time Performance"
-          value={`${kpis.avgPerf}%`}
-          subValue={`Buyer: ${buyer || "-"}`}
-          icon={CheckCircle2}
-          accentColor="#0EA5E9"
-        />
-      </div>
-
       {error && (
         <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-lg p-2.5 text-xs flex items-center gap-2">
           <AlertCircle size={15} />
@@ -399,6 +364,20 @@ const TimeAndActionReport = () => {
           heightClass="flex-1 min-h-0"
           pageSize={24}
           showSerial
+          rowSpanGroupKey={viewMode === "pivot" ? "ORDERNO" : null}
+          rowSpanCols={
+            viewMode === "pivot"
+              ? [
+                  "ORDERNO",
+                  "BUYERCODE",
+                  "STYLENO",
+                  "COLOR",
+                  "SHIPDATE",
+                  "AVADAYS",
+                  "ORDERQTY",
+                ]
+              : []
+          }
           exportTitle={`time_and_action_${viewMode}`}
           onExportExcel={(exportRows, visibleCols) =>
             exportTimeAndActionExcel({
@@ -412,6 +391,20 @@ const TimeAndActionReport = () => {
               columns: visibleCols,
               rows: exportRows,
               fileName: `time_and_action_${viewMode}_${compCode || "all"}_${buyer || "all"}`,
+              rowSpanGroupKey: viewMode === "pivot" ? "ORDERNO" : null,
+              rowSpanCols:
+                viewMode === "pivot"
+                  ? [
+                      "__SNO__",
+                      "ORDERNO",
+                      "BUYERCODE",
+                      "STYLENO",
+                      "COLOR",
+                      "SHIPDATE",
+                      "AVADAYS",
+                      "ORDERQTY",
+                    ]
+                  : [],
             })
           }
         />

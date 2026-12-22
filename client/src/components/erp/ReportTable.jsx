@@ -24,6 +24,8 @@ const ReportTable = ({
   onExportExcel,
   selectable = false,
   showSerial = false,
+  rowSpanGroupKey = null,
+  rowSpanCols = [],
 }) => {
   const [search, setSearch] = useState("");
   const [sortConfig, setSortConfig] = useState({ key: null, dir: "asc" });
@@ -211,7 +213,7 @@ const ReportTable = ({
                   onClick={() => toggleSort(col.key)}
                   style={
                     col.width
-                      ? { width: col.width, minWidth: col.width }
+                      ? { width: col.width, minWidth: col.width, maxWidth: col.width }
                       : col.minWidth
                         ? { minWidth: col.minWidth }
                         : undefined
@@ -227,78 +229,162 @@ const ReportTable = ({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {pagedRows.map((row, idx) => {
-              const rowKey = `${safePage}-${idx}`;
-              const checked = selectedIds.includes(rowKey);
-              return (
-                <tr
-                  key={idx}
-                  onClick={() => onRowClick && onRowClick(row)}
-                  className={`${
-                    checked ? "bg-indigo-50/70" : "hover:bg-slate-50"
-                  } ${onRowClick ? "cursor-pointer" : ""} transition`}
-                >
-                  {selectable && (
-                    <td
-                      className="py-1.5 px-2.5 border-r border-slate-100"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() =>
-                          setSelectedIds((prev) =>
-                            prev.includes(rowKey)
-                              ? prev.filter((x) => x !== rowKey)
-                              : [...prev, rowKey],
-                          )
-                        }
-                      />
-                    </td>
-                  )}
-                  {showSerial && (
-                    <td
-                      style={{ width: "56px", minWidth: "56px" }}
-                      className="py-1.5 px-2.5 border-r border-slate-100 text-center text-slate-500 font-medium"
-                    >
-                      {(safePage - 1) * pageSize + idx + 1}
-                    </td>
-                  )}
-                  {visibleColumns.map((col) => {
-                    const isRight =
-                      col.align === "right" ||
-                      (!col.align && typeof row[col.key] === "number");
-                    const alignClass =
-                      col.align === "center"
-                        ? "text-center"
-                        : isRight
-                          ? "text-right"
-                          : "text-left";
-                    return (
-                    <td
-                      key={col.key}
-                      style={
-                        col.width
-                          ? { width: col.width, minWidth: col.width }
-                          : col.minWidth
-                            ? { minWidth: col.minWidth }
-                            : undefined
-                      }
-                      className={`py-1.5 px-3 border-r border-slate-100 last:border-r-0 ${alignClass} ${
-                        col.bold
-                          ? "font-semibold text-slate-800"
-                          : "text-slate-600"
-                      }`}
-                    >
-                      {col.render
-                        ? col.render(row[col.key], row)
-                        : row[col.key]}
-                    </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
+            {(() => {
+              const rowSpanSet = new Set(rowSpanCols);
+              const useRowSpan = Boolean(rowSpanGroupKey && rowSpanCols.length > 0);
+              const baseOffset = (safePage - 1) * pageSize;
+
+              // Precompute 1-based group index for each row if rowSpan is enabled
+              let priorGroupCount = 0;
+              if (useRowSpan) {
+                for (let k = 0; k < baseOffset; k++) {
+                  if (
+                    k === 0 ||
+                    sorted[k][rowSpanGroupKey] !== sorted[k - 1][rowSpanGroupKey]
+                  ) {
+                    priorGroupCount++;
+                  }
+                }
+              }
+
+              let currentGroupNum = priorGroupCount;
+
+              return pagedRows.map((row, idx) => {
+                const rowKey = `${safePage}-${idx}`;
+                const checked = selectedIds.includes(rowKey);
+
+                let isGroupStart = true;
+                let spanCount = 1;
+                if (useRowSpan) {
+                  const val = row[rowSpanGroupKey];
+                  if (idx > 0 && pagedRows[idx - 1][rowSpanGroupKey] === val) {
+                    isGroupStart = false;
+                    spanCount = 0;
+                  } else {
+                    if (
+                      idx > 0 ||
+                      baseOffset === 0 ||
+                      sorted[baseOffset][rowSpanGroupKey] !==
+                        sorted[baseOffset - 1][rowSpanGroupKey]
+                    ) {
+                      currentGroupNum++;
+                    }
+                    let j = idx + 1;
+                    while (
+                      j < pagedRows.length &&
+                      pagedRows[j][rowSpanGroupKey] === val
+                    ) {
+                      spanCount++;
+                      j++;
+                    }
+                  }
+                }
+
+                const isEvenRow = useRowSpan
+                  ? currentGroupNum % 2 === 0
+                  : idx % 2 === 1;
+                const rowBgClass = checked
+                  ? "bg-indigo-50/70"
+                  : isEvenRow
+                    ? "bg-slate-50/90 hover:bg-slate-100/80"
+                    : "bg-white hover:bg-slate-50";
+                const spanBgClass = isEvenRow ? "bg-slate-50/90" : "bg-white";
+
+                return (
+                  <tr
+                    key={idx}
+                    onClick={() => onRowClick && onRowClick(row)}
+                    className={`${rowBgClass} ${onRowClick ? "cursor-pointer" : ""} ${
+                      useRowSpan && isGroupStart && idx > 0
+                        ? "border-t-2 border-slate-200"
+                        : ""
+                    } transition`}
+                  >
+                    {selectable && (
+                      <td
+                        className="py-1.5 px-2.5 border-r border-slate-100"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setSelectedIds((prev) =>
+                              prev.includes(rowKey)
+                                ? prev.filter((x) => x !== rowKey)
+                                : [...prev, rowKey],
+                            )
+                          }
+                        />
+                      </td>
+                    )}
+                    {showSerial && (!useRowSpan || isGroupStart) && (
+                      <td
+                        rowSpan={useRowSpan ? spanCount : undefined}
+                        style={{ width: "56px", minWidth: "56px" }}
+                        className={`py-1.5 px-2.5 border-r border-slate-200/80 text-center text-slate-500 font-medium ${
+                          useRowSpan ? `align-middle ${spanBgClass}` : ""
+                        }`}
+                      >
+                        {useRowSpan ? currentGroupNum : baseOffset + idx + 1}
+                      </td>
+                    )}
+                    {visibleColumns.map((col) => {
+                      const isSpanCol = useRowSpan && rowSpanSet.has(col.key);
+                      if (isSpanCol && !isGroupStart) return null;
+
+                      const isRight =
+                        col.align === "right" ||
+                        (!col.align && typeof row[col.key] === "number");
+                      const alignClass =
+                        col.align === "center"
+                          ? "text-center"
+                          : isRight
+                            ? "text-right"
+                            : "text-left";
+                      const rawValue = row[col.key];
+                      const renderedContent = col.render
+                        ? col.render(rawValue, row)
+                        : rawValue;
+                      const tooltipText =
+                        rawValue !== null &&
+                        rawValue !== undefined &&
+                        rawValue !== ""
+                          ? String(rawValue)
+                          : undefined;
+
+                      return (
+                        <td
+                          key={col.key}
+                          rowSpan={isSpanCol ? spanCount : undefined}
+                          title={tooltipText}
+                          style={
+                            col.width
+                              ? {
+                                  width: col.width,
+                                  minWidth: col.width,
+                                  maxWidth: col.width,
+                                }
+                              : col.minWidth
+                                ? { minWidth: col.minWidth }
+                                : undefined
+                          }
+                          className={`py-1.5 px-2.5 border-r border-slate-200/80 last:border-r-0 ${alignClass} ${
+                            isSpanCol ? `align-middle ${spanBgClass}` : ""
+                          } ${
+                            col.bold
+                              ? "font-semibold text-slate-800"
+                              : "text-slate-600"
+                          }`}
+                        >
+                          <div className="truncate w-full">{renderedContent}</div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              });
+            })()}
             {pagedRows.length === 0 && (
               <tr>
                 <td

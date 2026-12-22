@@ -45,6 +45,8 @@ export const exportTimeAndActionExcel = async ({
   columns = [],
   rows = [],
   fileName = "time_and_action_report",
+  rowSpanGroupKey = null,
+  rowSpanCols = [],
 }) => {
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet("Time & Action");
@@ -117,9 +119,23 @@ export const exportTimeAndActionExcel = async ({
   });
 
   // Data Rows
+  const useRowSpan = Boolean(rowSpanGroupKey && rowSpanCols.length > 0);
+  const rowSpanSet = new Set(rowSpanCols);
+  const dataStartRow = 4;
+  let groupCount = 0;
+
   rows.forEach((row, idx) => {
+    const isGroupStart =
+      !useRowSpan ||
+      idx === 0 ||
+      row[rowSpanGroupKey] !== rows[idx - 1][rowSpanGroupKey];
+
+    if (useRowSpan && isGroupStart) {
+      groupCount++;
+    }
+
     const rowValues = allColumns.map((col) => {
-      if (col.key === "__SNO__") return idx + 1;
+      if (col.key === "__SNO__") return useRowSpan ? groupCount : idx + 1;
       const raw = row[col.key];
       if ((col.key === "SHIPDATE" || col.key === "PODATE") && raw) {
         return String(raw).slice(0, 10);
@@ -127,6 +143,7 @@ export const exportTimeAndActionExcel = async ({
       return raw ?? "";
     });
 
+    const isEvenRow = useRowSpan ? groupCount % 2 === 0 : idx % 2 === 1;
     const dataRow = worksheet.addRow(rowValues);
     dataRow.height = 20;
     dataRow.eachCell((cell, colNumber) => {
@@ -139,6 +156,13 @@ export const exportTimeAndActionExcel = async ({
         row.TYPENAME === "Performance" || row.TYPENAME === "Qty Performance";
 
       cell.font = { size: 10, color: { argb: "FF334155" } };
+      if (isEvenRow) {
+        cell.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: "FFF8FAFC" },
+        };
+      }
 
       if (isMilestoneCell && val !== "" && val !== null && val !== undefined) {
         if (isPerfRow) {
@@ -177,6 +201,33 @@ export const exportTimeAndActionExcel = async ({
       };
     });
   });
+
+  // Merge repeated order columns vertically in Excel (matching web rowspan)
+  if (useRowSpan && rows.length > 0) {
+    let spanStartIdx = 0;
+    for (let i = 1; i <= rows.length; i++) {
+      const isEnd =
+        i === rows.length ||
+        rows[i][rowSpanGroupKey] !== rows[spanStartIdx][rowSpanGroupKey];
+      if (isEnd) {
+        if (i - 1 > spanStartIdx) {
+          const startRowNum = dataStartRow + spanStartIdx;
+          const endRowNum = dataStartRow + (i - 1);
+          allColumns.forEach((col, colIdx) => {
+            if (rowSpanSet.has(col.key)) {
+              worksheet.mergeCells(
+                startRowNum,
+                colIdx + 1,
+                endRowNum,
+                colIdx + 1
+              );
+            }
+          });
+        }
+        spanStartIdx = i;
+      }
+    }
+  }
 
   // Proper Column Widths
   allColumns.forEach((col, i) => {
