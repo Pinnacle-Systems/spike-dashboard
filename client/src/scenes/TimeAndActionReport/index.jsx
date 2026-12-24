@@ -151,25 +151,27 @@ const TimeAndActionReport = () => {
       .map(([name]) => name);
 
     const staticCols = [
-      { key: "ORDERNO", label: "Order No", bold: true, width: "185px" },
-      { key: "BUYERCODE", label: "Buyer", bold: true, width: "80px" },
-      { key: "STYLENO", label: "Style No", width: "145px" },
-      { key: "COLOR", label: "Color", width: "140px" },
+      { key: "ORDERNO", label: "Order No", bold: true, width: "185px", stickyLeft: true },
+      { key: "BUYERCODE", label: "Buyer", bold: true, width: "80px", stickyLeft: true },
+      { key: "STYLENO", label: "Style No", width: "145px", stickyLeft: true },
+      { key: "COLOR", label: "Color", width: "140px", stickyLeft: true },
       {
         key: "SHIPDATE",
         label: "Ship Date",
         width: "95px",
+        stickyLeft: true,
         render: (v) => (v ? String(v).slice(0, 10) : "-"),
       },
-      { key: "AVADAYS", label: "Avail Days", align: "right", width: "95px" },
+      { key: "AVADAYS", label: "Avail Days", align: "right", width: "95px", stickyLeft: true },
       {
         key: "ORDERQTY",
         label: "Order Qty",
         align: "right",
         width: "90px",
+        stickyLeft: true,
         render: (v) => Number(v || 0).toLocaleString(),
       },
-      { key: "TYPENAME", label: "Milestone Type", bold: true, width: "135px" },
+      { key: "TYPENAME", label: "Milestone Type", bold: true, width: "135px", stickyLeft: true },
     ];
 
     const dynamicCols = sortedProcesses.map((proc) => ({

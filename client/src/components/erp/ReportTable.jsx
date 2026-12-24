@@ -39,6 +39,29 @@ const ReportTable = ({
     [columns, hiddenCols],
   );
 
+  const stickyMeta = useMemo(() => {
+    const offsets = {};
+    let left = selectable ? 36 : 0;
+    const serialLeft = left;
+    if (showSerial) {
+      left += 56;
+    }
+    let lastStickyKey = showSerial ? "__SNO__" : null;
+    visibleColumns.forEach((col) => {
+      if (col.stickyLeft) {
+        offsets[col.key] = left;
+        left += parseInt(col.width || col.minWidth || "120", 10);
+        lastStickyKey = col.key;
+      }
+    });
+    return {
+      hasSticky: Object.keys(offsets).length > 0,
+      serialLeft,
+      offsets,
+      lastStickyKey,
+    };
+  }, [visibleColumns, selectable, showSerial]);
+
   const filtered = useMemo(() => {
     if (!search.trim()) return rows;
     const q = search.toLowerCase();
@@ -133,7 +156,7 @@ const ReportTable = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 relative">
+        <div className="flex items-center gap-1.5 relative z-40">
           <button
             onClick={() => setShowColMenu((v) => !v)}
             className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold border border-blue-600 rounded-md bg-blue-600 hover:bg-blue-700 text-white shadow-2xs transition"
@@ -141,7 +164,7 @@ const ReportTable = ({
             <Columns size={12} /> Columns
           </button>
           {showColMenu && (
-            <div className="absolute right-0 top-8 z-30 bg-white border border-slate-200 rounded-lg shadow-lg p-2 w-56 max-h-64 overflow-y-auto space-y-1">
+            <div className="absolute right-0 top-8 z-50 bg-white border border-slate-200 rounded-lg shadow-lg p-2 w-56 max-h-64 overflow-y-auto space-y-1">
               {columns.map((c) => (
                 <label
                   key={c.key}
@@ -174,8 +197,8 @@ const ReportTable = ({
       <div
         className={`${heightClass} flex-1 min-h-0 overflow-auto border border-slate-200 rounded-lg bg-white`}
       >
-        <table className="w-full  text-xs text-left border-collapse">
-          <thead className="sticky top-0 z-10 bg-slate-100 shadow-[0_1px_0_#E2E8F0]">
+        <table className="w-full text-xs text-left border-separate border-spacing-0">
+          <thead className="sticky top-0 z-30 bg-slate-100 shadow-[0_1px_0_#E2E8F0]">
             <tr className="text-slate-700">
               {selectable && (
                 <th className="py-2 px-2.5 w-8 border-r border-slate-200">
@@ -201,31 +224,57 @@ const ReportTable = ({
               )}
               {showSerial && (
                 <th
-                  style={{ width: "56px", minWidth: "56px" }}
-                  className="py-2 px-2.5 font-semibold text-center border-r border-slate-200/70 whitespace-nowrap"
+                  style={{
+                    width: "56px",
+                    minWidth: "56px",
+                    maxWidth: "56px",
+                    ...(stickyMeta.hasSticky
+                      ? { position: "sticky", left: `${stickyMeta.serialLeft}px` }
+                      : {}),
+                  }}
+                  className={`py-2 px-2.5 font-semibold text-center border-b border-r border-slate-200/70 whitespace-nowrap bg-slate-100 ${
+                    stickyMeta.hasSticky ? "z-30" : ""
+                  } ${
+                    stickyMeta.lastStickyKey === "__SNO__"
+                      ? "shadow-[2px_0_5px_-2px_rgba(15,23,42,0.14)] border-r-slate-300"
+                      : ""
+                  }`}
                 >
                   S.No
                 </th>
               )}
-              {visibleColumns.map((col) => (
-                <th
-                  key={col.key}
-                  onClick={() => toggleSort(col.key)}
-                  style={
-                    col.width
-                      ? { width: col.width, minWidth: col.width, maxWidth: col.width }
-                      : col.minWidth
-                        ? { minWidth: col.minWidth }
-                        : undefined
-                  }
-                  className="py-2 px-3 font-semibold text-center cursor-pointer select-none border-r border-slate-200/70 last:border-r-0 hover:bg-slate-200/50 whitespace-nowrap"
-                >
-                  <span className="inline-flex items-center justify-center gap-1">
-                    {col.label}
-                    <ArrowUpDown size={11} className="text-slate-400" />
-                  </span>
-                </th>
-              ))}
+              {visibleColumns.map((col) => {
+                const isSticky = Boolean(col.stickyLeft);
+                const isLastSticky = stickyMeta.lastStickyKey === col.key;
+                return (
+                  <th
+                    key={col.key}
+                    onClick={() => toggleSort(col.key)}
+                    style={{
+                      ...(col.width
+                        ? { width: col.width, minWidth: col.width, maxWidth: col.width }
+                        : col.minWidth
+                          ? { minWidth: col.minWidth }
+                          : {}),
+                      ...(isSticky
+                        ? { position: "sticky", left: `${stickyMeta.offsets[col.key]}px` }
+                        : {}),
+                    }}
+                    className={`py-2 px-3 font-semibold text-center cursor-pointer select-none border-b border-r border-slate-200/70 last:border-r-0 hover:bg-slate-200/80 whitespace-nowrap bg-slate-100 ${
+                      isSticky ? "z-30" : ""
+                    } ${
+                      isLastSticky
+                        ? "shadow-[2px_0_5px_-2px_rgba(15,23,42,0.14)] border-r-slate-300"
+                        : ""
+                    }`}
+                  >
+                    <span className="inline-flex items-center justify-center gap-1">
+                      {col.label}
+                      <ArrowUpDown size={11} className="text-slate-400" />
+                    </span>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -284,25 +333,25 @@ const ReportTable = ({
                   ? currentGroupNum % 2 === 0
                   : idx % 2 === 1;
                 const rowBgClass = checked
-                  ? "bg-indigo-50/70"
+                  ? "bg-indigo-50"
                   : isEvenRow
-                    ? "bg-slate-50/90 hover:bg-slate-100/80"
+                    ? "bg-slate-50 hover:bg-slate-100"
                     : "bg-white hover:bg-slate-50";
-                const spanBgClass = isEvenRow ? "bg-slate-50/90" : "bg-white";
+                const spanBgClass = isEvenRow ? "bg-slate-50" : "bg-white";
+                const groupBorderTop =
+                  useRowSpan && isGroupStart && idx > 0
+                    ? "border-t-2 border-t-slate-200"
+                    : "";
 
                 return (
                   <tr
                     key={idx}
                     onClick={() => onRowClick && onRowClick(row)}
-                    className={`${rowBgClass} ${onRowClick ? "cursor-pointer" : ""} ${
-                      useRowSpan && isGroupStart && idx > 0
-                        ? "border-t-2 border-slate-200"
-                        : ""
-                    } transition`}
+                    className={`${rowBgClass} ${onRowClick ? "cursor-pointer" : ""} transition`}
                   >
                     {selectable && (
                       <td
-                        className="py-1.5 px-2.5 border-r border-slate-100"
+                        className={`py-1.5 px-2.5 border-b border-r border-slate-100 ${groupBorderTop}`}
                         onClick={(e) => e.stopPropagation()}
                       >
                         <input
@@ -321,9 +370,25 @@ const ReportTable = ({
                     {showSerial && (!useRowSpan || isGroupStart) && (
                       <td
                         rowSpan={useRowSpan ? spanCount : undefined}
-                        style={{ width: "56px", minWidth: "56px" }}
-                        className={`py-1.5 px-2.5 border-r border-slate-200/80 text-center text-slate-500 font-medium ${
+                        style={{
+                          width: "56px",
+                          minWidth: "56px",
+                          maxWidth: "56px",
+                          ...(stickyMeta.hasSticky
+                            ? {
+                                position: "sticky",
+                                left: `${stickyMeta.serialLeft}px`,
+                              }
+                            : {}),
+                        }}
+                        className={`py-1.5 px-2.5 border-b border-r border-slate-200/80 text-center text-slate-500 font-medium ${groupBorderTop} ${
+                          stickyMeta.hasSticky ? `z-20 ${spanBgClass}` : ""
+                        } ${
                           useRowSpan ? `align-middle ${spanBgClass}` : ""
+                        } ${
+                          stickyMeta.lastStickyKey === "__SNO__"
+                            ? "shadow-[2px_0_5px_-2px_rgba(15,23,42,0.12)] border-r-slate-300"
+                            : ""
                         }`}
                       >
                         {useRowSpan ? currentGroupNum : baseOffset + idx + 1}
@@ -333,6 +398,8 @@ const ReportTable = ({
                       const isSpanCol = useRowSpan && rowSpanSet.has(col.key);
                       if (isSpanCol && !isGroupStart) return null;
 
+                      const isSticky = Boolean(col.stickyLeft);
+                      const isLastSticky = stickyMeta.lastStickyKey === col.key;
                       const isRight =
                         col.align === "right" ||
                         (!col.align && typeof row[col.key] === "number");
@@ -358,8 +425,8 @@ const ReportTable = ({
                           key={col.key}
                           rowSpan={isSpanCol ? spanCount : undefined}
                           title={tooltipText}
-                          style={
-                            col.width
+                          style={{
+                            ...(col.width
                               ? {
                                   width: col.width,
                                   minWidth: col.width,
@@ -367,10 +434,22 @@ const ReportTable = ({
                                 }
                               : col.minWidth
                                 ? { minWidth: col.minWidth }
-                                : undefined
-                          }
-                          className={`py-1.5 px-2.5 border-r border-slate-200/80 last:border-r-0 ${alignClass} ${
+                                : {}),
+                            ...(isSticky
+                              ? {
+                                  position: "sticky",
+                                  left: `${stickyMeta.offsets[col.key]}px`,
+                                }
+                              : {}),
+                          }}
+                          className={`py-1.5 px-2.5 border-b border-r border-slate-200/80 last:border-r-0 ${groupBorderTop} ${alignClass} ${
+                            isSticky ? `z-20 ${spanBgClass}` : ""
+                          } ${
                             isSpanCol ? `align-middle ${spanBgClass}` : ""
+                          } ${
+                            isLastSticky
+                              ? "shadow-[2px_0_5px_-2px_rgba(15,23,42,0.12)] border-r-slate-300"
+                              : ""
                           } ${
                             col.bold
                               ? "font-semibold text-slate-800"

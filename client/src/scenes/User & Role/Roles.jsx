@@ -40,7 +40,9 @@ export default function RolePermission() {
     const q = searchTerm.trim().toLowerCase();
     if (!q) return roles;
     return roles.filter((r) =>
-      String(r.rolename || "").toLowerCase().includes(q),
+      String(r.rolename || "")
+        .toLowerCase()
+        .includes(q),
     );
   }, [roles, searchTerm]);
 
@@ -208,13 +210,13 @@ export default function RolePermission() {
       {/* Table Card */}
       <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
         <div className="h-[calc(100vh-225px)] overflow-auto">
-          <table className="w-full text-xs border-collapse">
+          <table className="w-[40vw] text-xs border-collapse">
             <thead className="bg-slate-100 text-slate-700 sticky top-0 z-10 border-b border-slate-200">
               <tr>
                 <th className="py-2.5 px-3 text-center font-semibold w-16">
                   S.No
                 </th>
-                <th className="py-2.5 px-3 text-center font-semibold">
+                <th className="py-2.5 px-3 text-center font-semibold w-60">
                   Role Name
                 </th>
                 <th className="py-2.5 px-3 text-center font-semibold w-32">
@@ -299,10 +301,8 @@ export default function RolePermission() {
         <div className="px-3.5 py-2 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between text-[11px] text-slate-600">
           <span>
             Showing{" "}
-            {filteredRoles.length === 0
-              ? 0
-              : (safePage - 1) * pageSize + 1}{" "}
-            to {Math.min(safePage * pageSize, filteredRoles.length)} of{" "}
+            {filteredRoles.length === 0 ? 0 : (safePage - 1) * pageSize + 1} to{" "}
+            {Math.min(safePage * pageSize, filteredRoles.length)} of{" "}
             {filteredRoles.length} roles
           </span>
           <div className="flex items-center gap-1">
